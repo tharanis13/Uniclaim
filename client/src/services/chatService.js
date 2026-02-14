@@ -18,8 +18,10 @@ export const chatService = {
   // Socket.IO methods
   connect() {
     if (!socket) {
-      socket = io('http://localhost:5000');
+      const SOCKET_URL = import.meta.env.VITE_SOCKET_URL || 'http://localhost:5000';
+      socket = io(SOCKET_URL);
     }
+
     return socket;
   },
 

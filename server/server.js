@@ -41,13 +41,13 @@ io.on('connection', (socket) => {
   socket.on('send-message', async (data) => {
     try {
       const { claimId, message, sender } = data;
-      
+
       // Broadcast the message to everyone in the claim room
       io.to(claimId).emit('new-message', {
         ...message,
         createdAt: new Date()
       });
-      
+
       console.log(`💬 Message sent in claim ${claimId}`);
     } catch (error) {
       console.error('Socket message error:', error);
@@ -66,16 +66,27 @@ app.get('/', (req, res) => {
   res.json({ message: '🚀 Uniclaim Server is Running!' });
 });
 
-// Connect to MongoDB
-mongoose.connect(process.env.MONGO_URI || 'mongodb://localhost:27017/uniclaim')
-  .then(() => console.log('✅ Connected to MongoDB'))
-  .catch(err => console.log('❌ MongoDB connection error:', err));
+// Connect to MongoDB with retry logic
+const connectWithRetry = () => {
+  console.log('⏳ Connecting to MongoDB...');
+  mongoose.connect(process.env.MONGO_URI || 'mongodb://localhost:27017/uniclaim')
+    .then(() => {
+      console.log('✅ Connected to MongoDB');
 
-// Create admin user on server start
-require('./config/createAdmin')();
+      // Create admin user only after successful connection
+      require('./config/createAdmin')();
 
-// Start server
-server.listen(PORT, () => {
-  console.log(`🎯 Server running on port ${PORT}`);
-  console.log(`💬 Socket.IO ready for real-time chat`);
-});
+      // Start server
+      server.listen(PORT, () => {
+        console.log(`🎯 Server running on port ${PORT}`);
+        console.log(`💬 Socket.IO ready for real-time chat`);
+      });
+    })
+    .catch(err => {
+      console.error('❌ MongoDB connection error:', err);
+      console.log('🔄 Retrying in 5 seconds...');
+      setTimeout(connectWithRetry, 5000);
+    });
+};
+
+connectWithRetry();
